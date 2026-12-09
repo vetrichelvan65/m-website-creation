@@ -1,0 +1,69 @@
+name: Deploy ABF website and SMART PRO to GitHub Pages
+
+on:
+  push:
+    branches:
+      - abu-fatima-barka
+      - abf-billing-pro-development-2026-12-08
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout production website
+        uses: actions/checkout@v4
+        with:
+          ref: abu-fatima-barka
+          path: website
+
+      - name: Checkout SMART PRO development app
+        uses: actions/checkout@v4
+        with:
+          ref: abf-billing-pro-development-2026-12-08
+          path: smart-pro-source
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Build existing homepage
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./website
+          destination: ./_site
+
+      - name: Add SMART PRO without replacing homepage
+        run: |
+          mkdir -p ./_site/smart-pro
+          cp -R ./smart-pro-source/smart-pro/. ./_site/smart-pro/
+          touch ./_site/.nojekyll
+          test -f ./_site/index.html
+          test -f ./_site/smart-pro/index.html
+          test -f ./_site/smart-pro/manifest.json
+          test -f ./_site/smart-pro/sw.js
+          test -f ./_site/smart-pro/stock-invoice.js
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./_site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
